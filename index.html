@@ -1,0 +1,1726 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EFES · Control de Insumos</title>
+<meta name="description" content="Control diario de insumos, stock y desvíos — EFES Management Group">
+<meta name="theme-color" content="#1C2B2D">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="EFES Insumos">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="xlsx.full.min.js"></script>
+<style>
+  :root{
+    --ink:#1C2B2D; --ink-soft:#52615F; --muted:#7C8A87;
+    --bg:#F5F2E9; --surface:#FFFFFF; --surface-2:#FBFAF5; --line:#E3DDCB;
+    --primary:#1F6F6B; --primary-dark:#123F3C; --primary-soft:#E2F0EE;
+    --good:#2E7D4F; --good-soft:#E2F2E6;
+    --warn:#B9790F; --warn-soft:#FBEFD6;
+    --bad:#C0392B; --bad-soft:#FBE2DE;
+    --shadow:0 1px 2px rgba(28,43,45,.05), 0 10px 28px -16px rgba(28,43,45,.25);
+    --radius:12px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:'Inter',system-ui,-apple-system,Segoe UI,sans-serif;
+    font-size:14px; line-height:1.45;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,.display{font-family:'Space Grotesk',system-ui,sans-serif;}
+  .num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum";}
+  button{font-family:inherit;cursor:pointer;}
+  input,select{font-family:inherit;}
+  ::selection{background:var(--primary-soft);}
+
+  /* ---------- Layout shell ---------- */
+  #app{max-width:1320px;margin:0 auto;padding:0 20px 60px;}
+  header.top{
+    position:sticky;top:0;z-index:30;background:var(--bg);
+    padding:18px 0 12px;border-bottom:1px solid var(--line);
+    display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;
+    margin-bottom:6px;
+  }
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand .mark{
+    width:38px;height:38px;border-radius:10px;background:var(--ink);
+    display:flex;align-items:center;justify-content:center;flex-shrink:0;
+    box-shadow:var(--shadow);
+  }
+  .brand .mark svg{width:20px;height:20px;}
+  .brand h1{font-size:18px;margin:0;font-weight:700;letter-spacing:-0.01em;}
+  .brand .sub{font-size:12px;color:var(--muted);margin-top:1px;}
+
+  .top-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+
+  .sede-select{
+    border:1px solid var(--line);background:var(--surface);color:var(--ink);
+    padding:9px 32px 9px 13px;border-radius:10px;font-size:12.5px;font-weight:700;
+    box-shadow:var(--shadow);min-width:160px;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2352615F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+    background-repeat:no-repeat;background-position:right 10px center;background-size:14px;
+    appearance:none;-webkit-appearance:none;-moz-appearance:none;
+  }
+  .sede-select:focus{outline:2px solid var(--primary);outline-offset:1px;}
+
+  .btn{
+    border:1px solid var(--line);background:var(--surface);color:var(--ink);
+    padding:8px 14px;border-radius:9px;font-size:12.5px;font-weight:600;
+    display:inline-flex;align-items:center;gap:7px;box-shadow:var(--shadow);
+    transition:transform .1s, border-color .15s;
+  }
+  .btn:hover{border-color:var(--primary);}
+  .btn:active{transform:scale(0.97);}
+  .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff;}
+  .btn.primary:hover{background:var(--primary-dark);border-color:var(--primary-dark);}
+  .btn.ghost{box-shadow:none;background:transparent;}
+  .btn.danger{color:var(--bad);}
+  .btn svg{width:14px;height:14px;flex-shrink:0;}
+  .btn:disabled{opacity:.45;cursor:not-allowed;}
+
+  .save-pill{
+    font-size:11px;color:var(--muted);display:flex;align-items:center;gap:6px;
+    padding:6px 10px;border-radius:20px;background:var(--surface-2);border:1px solid var(--line);
+  }
+  .save-dot{width:6px;height:6px;border-radius:50%;background:var(--good);}
+  .save-dot.off{background:var(--muted);}
+
+  /* ---------- Tabs ---------- */
+  nav.tabs{display:flex;gap:4px;margin:14px 0 22px;border-bottom:1px solid var(--line);overflow-x:auto;}
+  nav.tabs button{
+    border:none;background:transparent;padding:11px 16px;font-size:13px;font-weight:600;
+    color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap;
+    display:flex;align-items:center;gap:7px;
+  }
+  nav.tabs button.active{color:var(--ink);border-bottom-color:var(--primary);}
+  nav.tabs button svg{width:15px;height:15px;}
+
+  section.tab{display:none;}
+  section.tab.active{display:block;animation:fadein .25s ease;}
+  @keyframes fadein{from{opacity:0;transform:translateY(3px);}to{opacity:1;transform:none;}}
+
+  /* ---------- Cards / grids ---------- */
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:18px 20px;
+  }
+  .card h3{margin:0 0 14px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft);font-weight:700;}
+  .grid-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px;}
+  @media(max-width:900px){.grid-kpi{grid-template-columns:repeat(2,1fr);}}
+  .kpi{
+    position:relative;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px 18px 16px 22px;box-shadow:var(--shadow);overflow:hidden;
+  }
+  .kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--ribbon,var(--primary));}
+  .kpi .label{font-size:11.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em;}
+  .kpi .value{font-family:'Space Grotesk';font-size:25px;font-weight:700;margin-top:6px;letter-spacing:-0.01em;}
+  .kpi .foot{font-size:11.5px;color:var(--muted);margin-top:4px;}
+
+  .grid-2{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-bottom:16px;}
+  @media(max-width:980px){.grid-2{grid-template-columns:1fr;}}
+
+  /* ---------- Tables ---------- */
+  table{width:100%;border-collapse:collapse;font-size:12.8px;}
+  thead th{
+    text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);
+    font-weight:700;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;
+  }
+  tbody td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle;}
+  tbody tr:hover{background:var(--surface-2);}
+  .table-wrap{overflow-x:auto;border-radius:8px;}
+  .right{text-align:right;}
+  .center{text-align:center;}
+
+  .chip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700;}
+
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;font-size:11.5px;font-weight:700;}
+  .pill.good{background:var(--good-soft);color:var(--good);}
+  .pill.warn{background:var(--warn-soft);color:var(--warn);}
+  .pill.bad{background:var(--bad-soft);color:var(--bad);}
+  .pill .dot{width:6px;height:6px;border-radius:50%;background:currentColor;}
+
+  .empty{
+    text-align:center;padding:46px 20px;color:var(--muted);
+  }
+  .empty svg{width:34px;height:34px;margin-bottom:10px;opacity:.5;}
+  .empty .t{font-weight:700;color:var(--ink-soft);font-size:14px;margin-bottom:4px;}
+  .empty .d{font-size:12.5px;max-width:380px;margin:0 auto;}
+
+  /* ---------- Forms ---------- */
+  label{font-size:11.5px;font-weight:700;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.02em;display:block;margin-bottom:5px;}
+  input[type=text],input[type=number],input[type=date],input[type=month],select{
+    width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);
+    font-size:13px;color:var(--ink);
+  }
+  input:focus,select:focus{outline:2px solid var(--primary);outline-offset:1px;background:#fff;}
+  .field{margin-bottom:12px;}
+  .form-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+  @media(max-width:980px){.form-grid{grid-template-columns:repeat(2,1fr);}}
+  @media(max-width:560px){.form-grid{grid-template-columns:1fr;}}
+  .hint{font-size:11px;color:var(--muted);margin-top:3px;}
+  .readonly-box{background:var(--surface);border:1px dashed var(--line);border-radius:9px;padding:11px 13px;}
+  .readonly-box .label{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;}
+  .readonly-box .v{font-family:'Space Grotesk';font-size:17px;font-weight:700;margin-top:3px;}
+
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:16px;}
+  .toolbar .field{margin-bottom:0;min-width:150px;}
+  .toolbar .grow{flex:1;}
+
+  .icon-btn{
+    border:none;background:transparent;padding:5px;border-radius:6px;color:var(--muted);display:inline-flex;
+  }
+  .icon-btn:hover{background:var(--surface-2);color:var(--ink);}
+  .icon-btn.danger:hover{color:var(--bad);background:var(--bad-soft);}
+  .icon-btn svg{width:15px;height:15px;}
+
+  .banner{
+    border:1px solid var(--line);background:var(--primary-soft);border-radius:10px;padding:12px 16px;
+    font-size:12.5px;color:var(--primary-dark);display:flex;gap:10px;align-items:flex-start;margin-bottom:16px;
+  }
+  .banner svg{width:16px;height:16px;flex-shrink:0;margin-top:1px;}
+  .banner.warn{background:var(--warn-soft);color:#7A5409;}
+
+  .bars{display:flex;flex-direction:column;gap:9px;}
+  .bar-row{display:grid;grid-template-columns:120px 1fr 80px;gap:10px;align-items:center;font-size:12px;}
+  .bar-track{height:9px;background:var(--surface-2);border-radius:5px;overflow:hidden;border:1px solid var(--line);}
+  .bar-fill{height:100%;border-radius:5px;}
+
+  footer.note{margin-top:30px;font-size:11.5px;color:var(--muted);text-align:center;}
+
+  /* sticky table header inside scroll panel */
+  .scroll-panel{max-height:480px;overflow:auto;border:1px solid var(--line);border-radius:8px;}
+  .scroll-panel thead th{position:sticky;top:0;background:var(--surface);z-index:1;}
+
+  .row-edit{outline:2px solid var(--primary);}
+  @media(max-width:700px){
+    .grid-kpi{grid-template-columns:1fr 1fr;}
+    header.top{align-items:flex-start;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header class="top">
+    <div class="brand">
+      <div class="mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#F5F2E9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg>
+      </div>
+      <div>
+        <h1>EFES · Control de Insumos</h1>
+        <div class="sub">12 locales — trazabilidad diaria de stock y costo</div>
+      </div>
+    </div>
+    <div class="top-controls">
+      <select id="sedeSwitch" class="sede-select"></select>
+      <span class="save-pill" id="savePill"><span class="save-dot" id="saveDot"></span><span id="saveText">Verificando guardado…</span></span>
+      <button class="btn" id="btnImport"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Importar Excel</button>
+      <input type="file" id="fileImport" accept=".xlsx" style="display:none">
+      <button class="btn primary" id="btnExportTop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Exportar Excel</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabsNav"></nav>
+
+  <section class="tab" id="tab-dashboard">
+    <div class="toolbar">
+      <div class="field" style="min-width:140px;">
+        <label>Desde</label>
+        <input type="date" id="filtroDesde">
+      </div>
+      <div class="field" style="min-width:140px;">
+        <label>Hasta</label>
+        <input type="date" id="filtroHasta">
+      </div>
+      <div class="field" style="min-width:170px;">
+        <label>Categoría</label>
+        <select id="filtroCategoria"><option value="todas">Todas las categorías</option></select>
+      </div>
+      <div class="field" style="display:flex;align-items:center;gap:8px;min-width:170px;padding-bottom:2px;">
+        <input type="checkbox" id="filtroCriticos" style="width:16px;height:16px;margin-top:14px;">
+        <label style="margin:14px 0 0;">Solo desvíos críticos</label>
+      </div>
+      <div class="field grow"></div>
+      <div class="field" style="min-width:110px;">
+        <label>Umbral atención ($)</label>
+        <input type="number" id="umbralAtencion" step="100">
+      </div>
+      <div class="field" style="min-width:110px;">
+        <label>Umbral crítico ($)</label>
+        <input type="number" id="umbralCritico" step="100">
+      </div>
+    </div>
+
+    <div class="grid-kpi" id="kpiRow"></div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>Tendencia de $ desvío neto</h3>
+        <div id="trendChart"></div>
+      </div>
+      <div class="card">
+        <h3>Desvío por categoría</h3>
+        <div class="bars" id="catBars"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px;">
+      <h3>Ranking de mayores desvíos (Top 10)</h3>
+      <div id="rankingTable"></div>
+    </div>
+
+    <div class="card" id="sedeCompareCard">
+      <h3>Comparación por sede</h3>
+      <div id="sedeCompare"></div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-carga">
+    <div class="card" style="margin-bottom:16px;">
+      <h3 id="formTitle">Cargar movimiento del día</h3>
+      <div class="form-grid">
+        <div class="field">
+          <label>Sede</label>
+          <select id="movSede"></select>
+        </div>
+        <div class="field">
+          <label>Fecha</label>
+          <input type="date" id="movFecha">
+        </div>
+        <div class="field" style="grid-column:span 2;">
+          <label>Insumo</label>
+          <select id="movInsumo"><option value="">Seleccioná un insumo…</option></select>
+        </div>
+        <div class="field">
+          <label>Stock inicial</label>
+          <input type="number" id="movStockInicial" step="0.01">
+          <div class="hint" id="stockInicialHint">Se autocompleta con el último cierre cargado.</div>
+        </div>
+        <div class="field">
+          <label>Compra</label>
+          <input type="number" id="movCompra" step="0.01" value="0">
+        </div>
+        <div class="field">
+          <label>Desperdicio / devolución</label>
+          <input type="number" id="movDespDevol" step="0.01" value="0">
+        </div>
+        <div class="field">
+          <label>Stock final real (conteo)</label>
+          <input type="number" id="movStockFinal" step="0.01">
+        </div>
+        <div class="field" style="grid-column:span 2;">
+          <label>Egreso teórico (según recetas / ventas)</label>
+          <input type="number" id="movEgresoTeorico" step="0.01">
+        </div>
+      </div>
+
+      <div class="form-grid" style="margin-top:4px;">
+        <div class="readonly-box"><div class="label">Egreso real</div><div class="v num" id="calcEgresoReal">—</div></div>
+        <div class="readonly-box"><div class="label">Diferencia (unid.)</div><div class="v num" id="calcDiferencia">—</div></div>
+        <div class="readonly-box" style="grid-column:span 2;"><div class="label">$ Diferencia</div><div class="v num" id="calcDiferenciaValor">—</div></div>
+      </div>
+
+      <div style="display:flex;gap:10px;margin-top:16px;">
+        <button class="btn primary" id="btnGuardarMov"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Guardar movimiento</button>
+        <button class="btn ghost" id="btnNuevoMov">Nuevo / limpiar</button>
+        <button class="btn danger ghost" id="btnEliminarMov" style="display:none;">Eliminar este movimiento</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 id="dailyListTitle">Movimientos cargados</h3>
+      <div class="toolbar" style="margin-bottom:14px;">
+        <div class="field" style="min-width:170px;">
+          <label>Local</label>
+          <select id="listaSedeFiltro"></select>
+        </div>
+        <div class="field" style="min-width:200px;">
+          <label>Insumo</label>
+          <select id="listaInsumoFiltro"><option value="todos">Todos los insumos</option></select>
+        </div>
+        <div class="field" style="min-width:140px;">
+          <label>Desde</label>
+          <input type="date" id="listaFechaDesde">
+        </div>
+        <div class="field" style="min-width:140px;">
+          <label>Hasta</label>
+          <input type="date" id="listaFechaHasta">
+        </div>
+        <div class="field grow"></div>
+        <div class="field" style="min-width:90px;">
+          <label>&nbsp;</label>
+          <button class="btn ghost" id="btnListaHoy" type="button">Hoy</button>
+        </div>
+        <div class="field" style="min-width:110px;">
+          <label>&nbsp;</label>
+          <button class="btn ghost" id="btnListaTodo" type="button">Ver todas las fechas</button>
+        </div>
+      </div>
+      <div id="dailyList"></div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-maestro">
+    <div class="card" style="margin-bottom:16px;">
+      <h3 id="insumoFormTitle">Agregar insumo</h3>
+      <div class="form-grid">
+        <div class="field">
+          <label>Nombre</label>
+          <input type="text" id="insNombre" placeholder="Ej: Bondiola de cerdo">
+        </div>
+        <div class="field">
+          <label>Categoría</label>
+          <input type="text" id="insCategoria" list="catList" placeholder="Ej: Carnes">
+          <datalist id="catList"></datalist>
+        </div>
+        <div class="field">
+          <label>Unidad</label>
+          <select id="insUnidad">
+            <option value="kg">kg</option>
+            <option value="lt">lt</option>
+            <option value="unidad">unidad</option>
+            <option value="gr">gr</option>
+            <option value="ml">ml</option>
+            <option value="caja">caja</option>
+            <option value="docena">docena</option>
+            <option value="otro">otro</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Costo por unidad ($)</label>
+          <input type="number" id="insCosto" step="0.01">
+        </div>
+        <div class="field">
+          <label>Sede</label>
+          <select id="insSede"></select>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:4px;">
+        <button class="btn primary" id="btnGuardarInsumo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Guardar insumo</button>
+        <button class="btn ghost" id="btnCancelarInsumo" style="display:none;">Cancelar edición</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar" style="margin-bottom:12px;">
+        <div class="field grow" style="min-width:200px;">
+          <label>Buscar</label>
+          <input type="text" id="buscarInsumo" placeholder="Buscar por nombre…">
+        </div>
+        <div class="field" style="min-width:170px;">
+          <label>Categoría</label>
+          <select id="maestroCategoriaFiltro"><option value="todas">Todas</option></select>
+        </div>
+      </div>
+      <h3>Maestro de insumos (<span id="countInsumos">0</span>)</h3>
+      <div id="maestroTable"></div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-datos">
+    <div class="banner">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+      <div>Si abrís este dashboard dentro de Claude, los datos se guardan automáticamente. Si lo abrís como archivo local (doble clic), no hay guardado automático: <strong>exportá a Excel al cerrar cada jornada</strong> y volvé a importarlo la próxima vez para continuar exactamente donde quedaste — y también para arrastrar el stock al mes siguiente.</div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px;">
+      <h3>Base de datos central (todos los locales comparten lo mismo)</h3>
+      <p class="hint" style="margin-bottom:12px;">Pegá acá la URL de tu Google Apps Script (instrucciones en el README, carpeta <code>backend/</code>). Una vez configurada, este dispositivo lee y escribe directo de la nube — no hace falta tocar Excel para que los 12 locales vean los mismos datos.</p>
+      <div class="form-grid" style="grid-template-columns:1fr auto;align-items:end;">
+        <div class="field">
+          <label>URL de sincronización</label>
+          <input type="text" id="cloudUrlInput" placeholder="https://script.google.com/macros/s/AKfycb.../exec">
+        </div>
+        <div class="field">
+          <button class="btn primary" id="btnGuardarCloudUrl" type="button">Guardar</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:6px;">
+        <button class="btn" id="btnSincronizarAhora" type="button">Sincronizar ahora</button>
+        <button class="btn ghost" id="btnSubirDatosLocales" type="button">Subir datos de este dispositivo a la nube</button>
+        <span class="hint" id="cloudStatus" style="margin:0;"></span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>Exportar</h3>
+        <div class="field">
+          <label>Mes a exportar</label>
+          <input type="month" id="exportMes">
+        </div>
+        <div class="field">
+          <label>Sede</label>
+          <select id="exportSede"></select>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
+          <button class="btn primary" id="btnExportarMes">Exportar Excel del mes</button>
+          <button class="btn" id="btnExportarTodo">Exportar histórico completo</button>
+        </div>
+        <p class="hint" style="margin-top:10px;">Elegí un local puntual para exportar solo ese Excel, o "Todos los locales" para generar un archivo independiente por cada uno (no se mezclan datos entre locales). Cada Excel incluye: Maestro de Insumos, Detalle Diario completo, Resumen del mes por insumo y Análisis de tendencia semanal.</p>
+      </div>
+      <div class="card">
+        <h3>Importar</h3>
+        <p class="hint" style="margin-bottom:12px;">Subí un Excel exportado previamente desde este mismo dashboard. Se actualiza el maestro de insumos y se agregan o actualizan los movimientos (no se duplican).</p>
+        <button class="btn primary" id="btnImportar2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Elegir archivo Excel…</button>
+        <div id="importStatus" class="hint" style="margin-top:10px;"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px;">
+      <div class="toolbar" style="margin-bottom:12px;">
+        <div class="field grow" style="min-width:200px;">
+          <label>Buscar insumo</label>
+          <input type="text" id="buscarAuditoria" placeholder="Filtrar auditoría por insumo…">
+        </div>
+      </div>
+      <h3>Auditoría completa de movimientos</h3>
+      <div id="auditTable"></div>
+    </div>
+  </section>
+
+  <footer class="note">EFES Management Group — Control de Insumos · uso interno</footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* =========================================================
+   ICONS
+   ========================================================= */
+const ICONS = {
+  dashboard:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>',
+  carga:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+  maestro:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>',
+  datos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+  edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4z"/></svg>',
+  trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a2 2 0 012-2h2a2 2 0 012 2v2"/></svg>',
+  box:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>'
+};
+
+/* =========================================================
+   STATE
+   ========================================================= */
+const SEDES = [
+  {id:'patagonia', nombre:'Patagonia'},
+  {id:'tucson', nombre:'Tucson'},
+  {id:'juan-bautista', nombre:'Juan Bautista'},
+  {id:'foodpark', nombre:'Foodpark'},
+  {id:'tostado', nombre:'Tostado'},
+  {id:'pizzeria-popular', nombre:'Pizzeria Popular'},
+  {id:'jbg-casino', nombre:'JBG Casino'},
+  {id:'corona', nombre:'Corona'},
+  {id:'puente', nombre:'Puente'},
+  {id:'club-milanesa', nombre:'Club de la Milanesa'},
+  {id:'wtb', nombre:'WTB'},
+  {id:'panchazos', nombre:'Panchazos'}
+];
+const SEDE_COLORS = [
+  {bg:'#E2F0EE', fg:'#123F3C'}, {bg:'#F7E7DA', fg:'#7A3A1C'}, {bg:'#EFE6F6', fg:'#4B2E73'},
+  {bg:'#FDEAEA', fg:'#8C2F2F'}, {bg:'#E8F0FB', fg:'#1F4E79'}, {bg:'#FBF3D9', fg:'#7A5C0E'},
+  {bg:'#E3F3E9', fg:'#1F6B3F'}, {bg:'#F3E6EE', fg:'#7A2F58'}, {bg:'#E9EEF7', fg:'#33476B'},
+  {bg:'#F7EFE0', fg:'#7A521F'}, {bg:'#E6F4F4', fg:'#1F6B6B'}, {bg:'#F0E9F7', fg:'#5A2F7A'}
+];
+function sedeColor(sedeId){
+  const idx = SEDES.findIndex(s=>s.id===sedeId);
+  return SEDE_COLORS[idx>=0 ? idx % SEDE_COLORS.length : 0];
+}
+
+function todayISO(){ const d=new Date(); return d.toISOString().slice(0,10); }
+function monthISO(dateStr){ return (dateStr||todayISO()).slice(0,7); }
+function firstDayOfMonth(yyyymm){ return yyyymm+'-01'; }
+function lastDayOfMonth(yyyymm){
+  const [y,m] = yyyymm.split('-').map(Number);
+  const d = new Date(y, m, 0);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function uid(){ return 'id'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+
+let state = {
+  insumos: [],
+  movimientos: [],
+  seqCounter: 0,
+  config: { umbralAtencion: 3000, umbralCritico: 10000 }
+};
+
+let ui = {
+  sedeFiltro: 'todas',
+  tab: 'dashboard',
+  rangoDesde: firstDayOfMonth(monthISO()),
+  rangoHasta: lastDayOfMonth(monthISO()),
+  categoria: 'todas',
+  soloCriticos: false,
+  editingMovId: null,
+  editingInsumoId: null,
+  listaFiltro: { sede: 'todas', insumo: 'todos', desde: todayISO(), hasta: todayISO(), manual: false }
+};
+
+/* =========================================================
+   PERSISTENCE
+   - window.storage: cuando se usa como artifact dentro de Claude.ai
+   - localStorage: cuando se usa como PWA instalada o app de escritorio (Electron)
+   El mismo archivo funciona en los dos contextos sin tocar nada.
+   ========================================================= */
+const STORAGE_KEY = 'efes-control-insumos-v1';
+const hasClaudeStorage = (typeof window.storage !== 'undefined' && window.storage !== null);
+const hasLocalStorage = (function(){
+  try{ const k='__efes_test__'; localStorage.setItem(k,'1'); localStorage.removeItem(k); return true; }
+  catch(e){ return false; }
+})();
+let storageAvailable = hasClaudeStorage || hasLocalStorage;
+
+async function persist(){
+  if(!storageAvailable) return;
+  try{
+    const json = JSON.stringify(state);
+    if(hasClaudeStorage) await window.storage.set(STORAGE_KEY, json, false);
+    else localStorage.setItem(STORAGE_KEY, json);
+    setSaveStatus(true);
+  }catch(e){
+    setSaveStatus(false, true);
+  }
+}
+async function restore(){
+  if(!storageAvailable){ setSaveStatus(false); return; }
+  try{
+    let raw = null;
+    if(hasClaudeStorage){
+      const r = await window.storage.get(STORAGE_KEY, false);
+      raw = r ? r.value : null;
+    } else {
+      raw = localStorage.getItem(STORAGE_KEY);
+    }
+    if(raw){
+      const d = JSON.parse(raw);
+      state.insumos = d.insumos || [];
+      state.movimientos = d.movimientos || [];
+      state.config = Object.assign(state.config, d.config||{});
+    }
+    backfillSeq();
+    setSaveStatus(true);
+  }catch(e){
+    setSaveStatus(true); // key just doesn't exist yet — still "available"
+  }
+}
+function backfillSeq(){
+  if(state.movimientos.some(m=>typeof m.seq!=='number')){
+    const ordered = state.movimientos.slice().sort((a,b)=> a.fecha < b.fecha ? -1 : (a.fecha > b.fecha ? 1 : 0));
+    let s = 0;
+    ordered.forEach(m=>{ if(typeof m.seq!=='number') m.seq = ++s; else s = Math.max(s, m.seq); });
+  }
+  state.seqCounter = state.movimientos.reduce((mx,m)=>Math.max(mx, m.seq||0), state.seqCounter||0);
+}
+function setSaveStatus(ok, error){
+  const dot = document.getElementById('saveDot');
+  const txt = document.getElementById('saveText');
+  if(error){ dot.classList.add('off'); txt.textContent='Error al autoguardar'; return; }
+  if(ok){ dot.classList.remove('off'); txt.textContent = hasClaudeStorage ? 'Guardado automático activo (Claude)' : 'Guardado automático activo en este dispositivo'; }
+  else { dot.classList.add('off'); txt.textContent='Sin guardado automático — usá Exportar/Importar'; }
+}
+
+/* =========================================================
+   SINCRONIZACIÓN EN LA NUBE (base de datos central)
+   Opcional: si no hay URL configurada, el resto de la app sigue
+   funcionando 100% local, sin tocar nada. Una vez configurada,
+   todos los dispositivos que usan la misma URL comparten los datos.
+   ========================================================= */
+const CLOUD_URL_KEY = 'efes-cloud-url';
+function getCloudUrl(){
+  try{ return (localStorage.getItem(CLOUD_URL_KEY) || '').trim(); }catch(e){ return ''; }
+}
+function setCloudUrlStored(url){
+  try{ localStorage.setItem(CLOUD_URL_KEY, (url||'').trim()); }catch(e){}
+}
+let cloudSyncing = false;
+let cloudLastError = '';
+let cloudLastSync = null;
+
+async function cloudPost(action, payload){
+  const url = getCloudUrl();
+  if(!url) return {ok:false, error:'sin configurar'};
+  try{
+    const res = await fetch(url, {
+      method:'POST',
+      // text/plain a propósito: evita el preflight CORS que Apps Script no responde bien.
+      // Google igual lee el contenido como JSON del lado del servidor.
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify(Object.assign({action:action}, payload))
+    });
+    const data = await res.json();
+    if(!data.ok) cloudLastError = data.error || 'la nube devolvió un error';
+    return data;
+  }catch(e){
+    cloudLastError = 'sin conexión, o la URL de sincronización no es válida';
+    return {ok:false, error: cloudLastError};
+  }
+}
+
+async function cloudFetchAll(){
+  const url = getCloudUrl();
+  if(!url) return null;
+  try{
+    const sep = url.indexOf('?')>=0 ? '&' : '?';
+    const res = await fetch(url + sep + 'action=getAll');
+    const data = await res.json();
+    if(!data.ok){ cloudLastError = data.error || 'la nube devolvió un error'; return null; }
+    return data;
+  }catch(e){
+    cloudLastError = 'sin conexión, o la URL de sincronización no es válida';
+    return null;
+  }
+}
+
+function normalizeInsumoFromCloud(i){
+  return { id:String(i.id), nombre:String(i.nombre||''), categoria:String(i.categoria||''), unidad:String(i.unidad||'kg'), costo:num(i.costo), sede:String(i.sede||'') };
+}
+function normalizeMovimientoFromCloud(m){
+  return { id:String(m.id), sede:String(m.sede||''), insumoId:String(m.insumoId||''), fecha:String(m.fecha||''),
+    stockInicial:num(m.stockInicial), compra:num(m.compra), despDevol:num(m.despDevol), stockFinal:num(m.stockFinal),
+    egresoTeorico:num(m.egresoTeorico), seq:num(m.seq) };
+}
+
+/** Trae todo lo de la nube y reemplaza los datos locales (la nube es la verdad compartida). */
+async function cloudSyncNow(showAlert){
+  const url = getCloudUrl();
+  if(!url){ if(showAlert) alert('Primero pegá la URL de sincronización en la pestaña Datos.'); return; }
+  cloudSyncing = true;
+  renderCloudStatus();
+  const data = await cloudFetchAll();
+  cloudSyncing = false;
+  if(data){
+    state.insumos = (data.insumos||[]).map(normalizeInsumoFromCloud);
+    state.movimientos = (data.movimientos||[]).map(normalizeMovimientoFromCloud);
+    backfillSeq();
+    persist();
+    cloudLastSync = new Date();
+    fullRender();
+    if(showAlert) alert('Sincronizado: '+state.insumos.length+' insumos, '+state.movimientos.length+' movimientos.');
+  } else if(showAlert){
+    alert('No se pudo sincronizar: '+cloudLastError);
+  }
+  renderCloudStatus();
+}
+
+/** Sube lo que ya está cargado en este dispositivo a la nube, sin borrar lo que ya había ahí. */
+async function cloudBulkPush(){
+  const url = getCloudUrl();
+  if(!url){ alert('Primero pegá la URL de sincronización.'); return; }
+  if(!state.insumos.length && !state.movimientos.length){ alert('No hay datos cargados en este dispositivo para subir.'); return; }
+  if(!confirm(`Vas a subir ${state.insumos.length} insumos y ${state.movimientos.length} movimientos de este dispositivo a la nube. No se borra nada de lo que ya esté ahí. ¿Continuar?`)) return;
+  cloudSyncing = true; renderCloudStatus();
+  const res = await cloudPost('bulkSync', {insumos: state.insumos, movimientos: state.movimientos});
+  cloudSyncing = false;
+  if(res.ok){ alert('Listo, se subieron los datos.'); cloudLastSync = new Date(); }
+  else alert('No se pudo subir: '+cloudLastError);
+  renderCloudStatus();
+}
+
+function renderCloudStatus(){
+  const el = document.getElementById('cloudStatus');
+  if(!el) return;
+  const url = getCloudUrl();
+  if(!url){ el.innerHTML = 'Sin configurar — los datos quedan solo en este dispositivo.'; return; }
+  if(cloudSyncing){ el.innerHTML = 'Sincronizando…'; return; }
+  if(cloudLastError && !cloudLastSync){ el.innerHTML = `<span style="color:var(--bad)">⚠ ${escapeHtml(cloudLastError)}</span>`; return; }
+  el.innerHTML = `<span style="color:var(--good)">✓ Conectado${cloudLastSync? ' · última sincronización '+cloudLastSync.toLocaleTimeString('es-AR'):''}</span>`;
+}
+
+/* =========================================================
+   DATA HELPERS
+   ========================================================= */
+function getInsumo(id){ return state.insumos.find(i=>i.id===id); }
+function insumosPorSede(sede){ return state.insumos.filter(i=> sede==='todas' ? true : i.sede===sede); }
+function categoriasUnicas(){
+  const set = new Set(state.insumos.map(i=>i.categoria).filter(Boolean));
+  return Array.from(set).sort((a,b)=>a.localeCompare(b));
+}
+function egresoReal(m){
+  return (num(m.stockInicial) + num(m.compra) - num(m.despDevol) - num(m.stockFinal));
+}
+function diferencia(m){ return num(m.egresoTeorico) - egresoReal(m); }
+function diferenciaValor(m){
+  const ins = getInsumo(m.insumoId);
+  return diferencia(m) * (ins? num(ins.costo) : 0);
+}
+function num(v){ const n = parseFloat(v); return isNaN(n)?0:n; }
+function pctDesvio(m){
+  const et = num(m.egresoTeorico);
+  if(et===0) return diferencia(m)===0 ? 0 : 1;
+  return diferencia(m)/et;
+}
+function estadoMov(m){
+  const av = Math.abs(diferenciaValor(m));
+  const ap = Math.abs(pctDesvio(m));
+  if(av>=state.config.umbralCritico || ap>=0.15) return 'bad';
+  if(av>=state.config.umbralAtencion || ap>=0.05) return 'warn';
+  return 'good';
+}
+function estadoLabel(e){ return e==='bad'?'Crítico':e==='warn'?'Atención':'OK'; }
+
+function compareMov(a,b){
+  if(a.fecha !== b.fecha) return a.fecha < b.fecha ? -1 : 1;
+  return (a.seq||0) - (b.seq||0);
+}
+function obtenerUltimaCarga(sede, insumoId, excludeId){
+  const list = state.movimientos
+    .filter(m=>m.sede===sede && m.insumoId===insumoId && m.id!==excludeId)
+    .sort(compareMov);
+  return list.length ? list[list.length-1] : null;
+}
+function weekOfMonth(fecha){
+  const day = parseInt(fecha.slice(8,10),10);
+  return Math.min(4, Math.ceil(day/7));
+}
+
+function fmtMoney(n){
+  const sign = n<0 ? '-':'';
+  return sign + '$' + Math.abs(n).toLocaleString('es-AR',{maximumFractionDigits:0});
+}
+function fmtNum(n, dec){
+  return (n||0).toLocaleString('es-AR',{maximumFractionDigits: dec===undefined?2:dec});
+}
+function escapeHtml(s){
+  return String(s===undefined||s===null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* =========================================================
+   FILTERED MOVEMENTS FOR DASHBOARD
+   ========================================================= */
+function movimientosFiltrados(){
+  return state.movimientos.filter(m=>{
+    if(ui.sedeFiltro!=='todas' && m.sede!==ui.sedeFiltro) return false;
+    if(ui.rangoDesde && m.fecha < ui.rangoDesde) return false;
+    if(ui.rangoHasta && m.fecha > ui.rangoHasta) return false;
+    if(ui.categoria!=='todas'){
+      const ins = getInsumo(m.insumoId);
+      if(!ins || ins.categoria!==ui.categoria) return false;
+    }
+    if(ui.soloCriticos && estadoMov(m)!=='bad') return false;
+    return true;
+  });
+}
+
+/* =========================================================
+   RENDER: HEADER CONTROLS
+   ========================================================= */
+function renderSedeSwitch(){
+  const opts = [{id:'todas', nombre:'Todos los locales'}].concat(SEDES.map(s=>({id:s.id, nombre:s.nombre})));
+  const el = document.getElementById('sedeSwitch');
+  el.innerHTML = opts.map(o=>`<option value="${o.id}" ${ui.sedeFiltro===o.id?'selected':''}>${escapeHtml(o.nombre)}</option>`).join('');
+  el.onchange = function(){ ui.sedeFiltro = el.value; fullRender(); };
+}
+
+function fillSedeSelect(selectEl, includeTodas){
+  let html='';
+  if(includeTodas) html += '<option value="todas">Todas</option>';
+  SEDES.forEach(s=> html += `<option value="${s.id}">${s.nombre}</option>`);
+  selectEl.innerHTML = html;
+}
+
+/* =========================================================
+   RENDER: TABS NAV
+   ========================================================= */
+const TABS = [
+  {id:'dashboard', label:'Panel de control', icon:'dashboard'},
+  {id:'carga', label:'Carga diaria', icon:'carga'},
+  {id:'maestro', label:'Maestro de insumos', icon:'maestro'},
+  {id:'datos', label:'Datos y exportación', icon:'datos'}
+];
+function renderTabsNav(){
+  const nav = document.getElementById('tabsNav');
+  nav.innerHTML = TABS.map(t=>`<button data-tab="${t.id}" class="${ui.tab===t.id?'active':''}">${ICONS[t.icon]}${t.label}</button>`).join('');
+  nav.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{ ui.tab=b.dataset.tab; fullRender(); }));
+  TABS.forEach(t=>{
+    document.getElementById('tab-'+t.id).classList.toggle('active', ui.tab===t.id);
+  });
+}
+
+/* =========================================================
+   RENDER: DASHBOARD
+   ========================================================= */
+function renderDashboard(){
+  document.getElementById('filtroDesde').value = ui.rangoDesde;
+  document.getElementById('filtroHasta').value = ui.rangoHasta;
+  document.getElementById('filtroCriticos').checked = ui.soloCriticos;
+  document.getElementById('umbralAtencion').value = state.config.umbralAtencion;
+  document.getElementById('umbralCritico').value = state.config.umbralCritico;
+
+  const catSel = document.getElementById('filtroCategoria');
+  const cats = categoriasUnicas();
+  catSel.innerHTML = '<option value="todas">Todas las categorías</option>' + cats.map(c=>`<option value="${escapeHtml(c)}" ${ui.categoria===c?'selected':''}>${escapeHtml(c)}</option>`).join('');
+  catSel.value = ui.categoria;
+
+  const movs = movimientosFiltrados();
+
+  // KPIs
+  const totalDesvio = movs.reduce((a,m)=>a+diferenciaValor(m),0);
+  const criticos = movs.filter(m=>estadoMov(m)==='bad').length;
+  const ok = movs.filter(m=>estadoMov(m)==='good').length;
+  let mayor = null;
+  movs.forEach(m=>{ if(!mayor || Math.abs(diferenciaValor(m))>Math.abs(diferenciaValor(mayor))) mayor=m; });
+
+  const kpis = [
+    { label:'$ Desvío neto del período', value: fmtMoney(totalDesvio), foot: movs.length+' movimientos analizados', color: totalDesvio<0?'var(--bad)':(totalDesvio>0?'var(--warn)':'var(--good)') },
+    { label:'Ítems en alerta crítica', value: criticos, foot:'sobre '+movs.length+' movimientos', color:'var(--bad)' },
+    { label:'Mayor desvío individual', value: mayor? fmtMoney(diferenciaValor(mayor)) : '—', foot: mayor? (getInsumo(mayor.insumoId)?.nombre || '(insumo eliminado)') : 'Sin datos', color:'var(--warn)' },
+    { label:'Movimientos sin desvío relevante', value: ok, foot: movs.length? Math.round(ok/movs.length*100)+'% del período' : '—', color:'var(--good)' }
+  ];
+  document.getElementById('kpiRow').innerHTML = kpis.map(k=>`
+    <div class="kpi" style="--ribbon:${k.color}">
+      <div class="label">${k.label}</div>
+      <div class="value num" style="color:${k.color}">${k.value}</div>
+      <div class="foot">${k.foot}</div>
+    </div>`).join('');
+
+  renderTrendChart(movs);
+  renderCatBars(movs);
+  renderRanking(movs);
+  renderSedeCompare();
+}
+
+function renderTrendChart(movs){
+  const el = document.getElementById('trendChart');
+  if(!movs.length){
+    el.innerHTML = emptyState('No hay movimientos cargados todavía para este filtro.', 'Cargá datos en la pestaña "Carga diaria" para ver la tendencia acá.');
+    return;
+  }
+  const buckets = {};
+  movs.forEach(m=>{
+    buckets[m.fecha] = (buckets[m.fecha]||0) + diferenciaValor(m);
+  });
+  const keys = Object.keys(buckets).sort();
+  const max = Math.max(1, ...keys.map(k=>Math.abs(buckets[k])));
+  const w = 700, h = 190, pad = 30;
+  const slot = (w - pad*2) / keys.length;
+  const bw = Math.max(1, slot - Math.min(10, slot*0.35));
+  const zeroY = h/2;
+  const labelStep = Math.max(1, Math.ceil(keys.length / 12));
+  let bars = '';
+  keys.forEach((k,i)=>{
+    const v = buckets[k];
+    const bh = Math.abs(v)/max * (h/2 - 18);
+    const x = pad + i*slot;
+    const y = v>=0 ? zeroY - bh : zeroY;
+    const color = v<0 ? 'var(--bad)' : (v>0?'var(--warn)':'var(--good)');
+    bars += `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(bh,2)}" rx="2" fill="${color}"></rect>`;
+    if(i % labelStep === 0 || i===keys.length-1){
+      bars += `<text x="${x+bw/2}" y="${h-6}" font-size="9" fill="var(--muted)" text-anchor="middle">${escapeHtml(k.slice(5))}</text>`;
+    }
+  });
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;">
+    <line x1="${pad}" y1="${zeroY}" x2="${w-pad}" y2="${zeroY}" stroke="var(--line)" stroke-width="1"></line>
+    ${bars}
+  </svg>
+  <div style="display:flex;gap:16px;font-size:11px;color:var(--muted);margin-top:6px;">
+    <span><span style="display:inline-block;width:8px;height:8px;background:var(--bad);border-radius:2px;margin-right:5px;"></span>Faltante (egreso real &gt; teórico)</span>
+    <span><span style="display:inline-block;width:8px;height:8px;background:var(--warn);border-radius:2px;margin-right:5px;"></span>Sobrante</span>
+  </div>`;
+}
+
+function renderCatBars(movs){
+  const el = document.getElementById('catBars');
+  if(!movs.length){ el.innerHTML = emptyState('Sin datos para este período.'); return; }
+  const byCat = {};
+  movs.forEach(m=>{
+    const ins = getInsumo(m.insumoId);
+    const cat = ins? (ins.categoria||'Sin categoría') : 'Sin categoría';
+    byCat[cat] = (byCat[cat]||0) + Math.abs(diferenciaValor(m));
+  });
+  const entries = Object.entries(byCat).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const max = Math.max(1, ...entries.map(e=>e[1]));
+  el.innerHTML = entries.map(([cat,val])=>`
+    <div class="bar-row">
+      <span style="color:var(--ink-soft);font-weight:600;">${escapeHtml(cat)}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${(val/max*100).toFixed(1)}%;background:var(--primary);"></div></div>
+      <span class="num right">${fmtMoney(val)}</span>
+    </div>`).join('');
+}
+
+function renderRanking(movs){
+  const el = document.getElementById('rankingTable');
+  if(!movs.length){ el.innerHTML = emptyState('Todavía no hay movimientos para rankear.', 'A medida que cargues datos en "Carga diaria", acá vas a ver los insumos con mayor desvío.'); return; }
+  const sorted = movs.slice().sort((a,b)=>Math.abs(diferenciaValor(b))-Math.abs(diferenciaValor(a))).slice(0,10);
+  el.innerHTML = `<div class="table-wrap"><table>
+    <thead><tr><th>Insumo</th><th>Sede</th><th>Fecha</th><th>Categoría</th><th class="right">Diferencia (unid.)</th><th class="right">$ Diferencia</th><th>Estado</th></tr></thead>
+    <tbody>${sorted.map(m=>{
+      const ins = getInsumo(m.insumoId);
+      const est = estadoMov(m);
+      return `<tr>
+        <td>${ins?escapeHtml(ins.nombre):'<em>(eliminado)</em>'}</td>
+        <td>${sedeChip(m.sede)}</td>
+        <td>${m.fecha}</td>
+        <td>${ins?escapeHtml(ins.categoria||'—'):'—'}</td>
+        <td class="right num">${fmtNum(diferencia(m))} ${ins?escapeHtml(ins.unidad):''}</td>
+        <td class="right num">${fmtMoney(diferenciaValor(m))}</td>
+        <td>${pillEstado(est)}</td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table></div>`;
+}
+
+function renderSedeCompare(){
+  const card = document.getElementById('sedeCompareCard');
+  if(ui.sedeFiltro!=='todas'){ card.style.display='none'; return; }
+  card.style.display='block';
+  const el = document.getElementById('sedeCompare');
+  const rows = SEDES.map(s=>{
+    const movs = state.movimientos.filter(m=>m.sede===s.id && (!ui.rangoDesde || m.fecha>=ui.rangoDesde) && (!ui.rangoHasta || m.fecha<=ui.rangoHasta));
+    const total = movs.reduce((a,m)=>a+diferenciaValor(m),0);
+    const crit = movs.filter(m=>estadoMov(m)==='bad').length;
+    return {sede:s.id, total, count:movs.length, crit};
+  }).filter(r=>r.count>0).sort((a,b)=>Math.abs(b.total)-Math.abs(a.total));
+  if(!rows.length){ el.innerHTML = emptyState('Sin movimientos cargados en este rango en ningún local.'); return; }
+  el.innerHTML = `<div class="table-wrap"><table>
+    <thead><tr><th>Local</th><th class="right">$ Desvío neto</th><th class="right">Movimientos</th><th class="right">Alertas críticas</th></tr></thead>
+    <tbody>${rows.map(r=>`<tr>
+      <td>${sedeChip(r.sede)}</td>
+      <td class="right num" style="color:${r.total<0?'var(--bad)':(r.total>0?'var(--warn)':'var(--good)')}">${fmtMoney(r.total)}</td>
+      <td class="right num">${r.count}</td>
+      <td class="right num">${r.crit}</td>
+    </tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+function sedeChip(sedeId){
+  const s = SEDES.find(x=>x.id===sedeId);
+  if(!s) return escapeHtml(sedeId)||'—';
+  const c = sedeColor(sedeId);
+  return `<span class="chip" style="background:${c.bg};color:${c.fg};">${escapeHtml(s.nombre)}</span>`;
+}
+function pillEstado(est){
+  return `<span class="pill ${est}"><span class="dot"></span>${estadoLabel(est)}</span>`;
+}
+function emptyState(title, desc){
+  return `<div class="empty">${ICONS.box}<div class="t">${escapeHtml(title)}</div>${desc?`<div class="d">${escapeHtml(desc)}</div>`:''}</div>`;
+}
+
+/* =========================================================
+   RENDER: CARGA DIARIA
+   ========================================================= */
+function renderCarga(){
+  const sedeSel = document.getElementById('movSede');
+  const prevSede = sedeSel.value;
+  if(!sedeSel.options.length) fillSedeSelect(sedeSel, false);
+  if(ui.sedeFiltro!=='todas') sedeSel.value = ui.sedeFiltro;
+  else if(prevSede) sedeSel.value = prevSede;
+  else sedeSel.value = SEDES[0].id;
+  document.getElementById('movFecha').value = document.getElementById('movFecha').value || todayISO();
+
+  refreshInsumoSelect();
+  refreshFormState();
+  refreshListaFiltros();
+  renderDailyList();
+}
+
+function refreshListaFiltros(){
+  // mientras el usuario no haya tocado los filtros a mano, la lista sigue al local/fecha del formulario de arriba
+  if(!ui.listaFiltro.manual){
+    ui.listaFiltro.sede = document.getElementById('movSede').value || 'todas';
+    ui.listaFiltro.desde = document.getElementById('movFecha').value || todayISO();
+    ui.listaFiltro.hasta = ui.listaFiltro.desde;
+  }
+  const sedeSel = document.getElementById('listaSedeFiltro');
+  sedeSel.innerHTML = '<option value="todas">Todos los locales</option>' + SEDES.map(s=>`<option value="${s.id}">${escapeHtml(s.nombre)}</option>`).join('');
+  sedeSel.value = ui.listaFiltro.sede;
+
+  const insumoSel = document.getElementById('listaInsumoFiltro');
+  const list = insumosPorSede(ui.listaFiltro.sede);
+  const byCat = {};
+  list.forEach(i=>{ const c=i.categoria||'Sin categoría'; (byCat[c]=byCat[c]||[]).push(i); });
+  let html = '<option value="todos">Todos los insumos</option>';
+  Object.keys(byCat).sort().forEach(cat=>{
+    html += `<optgroup label="${escapeHtml(cat)}">`;
+    byCat[cat].sort((a,b)=>a.nombre.localeCompare(b.nombre)).forEach(i=>{
+      html += `<option value="${i.id}">${escapeHtml(i.nombre)} (${i.unidad})</option>`;
+    });
+    html += '</optgroup>';
+  });
+  insumoSel.innerHTML = html;
+  if(!list.find(i=>i.id===ui.listaFiltro.insumo)) ui.listaFiltro.insumo = 'todos';
+  insumoSel.value = ui.listaFiltro.insumo;
+
+  document.getElementById('listaFechaDesde').value = ui.listaFiltro.desde;
+  document.getElementById('listaFechaHasta').value = ui.listaFiltro.hasta;
+}
+
+function refreshInsumoSelect(){
+  const sede = document.getElementById('movSede').value;
+  const sel = document.getElementById('movInsumo');
+  const current = sel.value;
+  const list = insumosPorSede(sede);
+  const byCat = {};
+  list.forEach(i=>{ const c=i.categoria||'Sin categoría'; (byCat[c]=byCat[c]||[]).push(i); });
+  let html = '<option value="">Seleccioná un insumo…</option>';
+  Object.keys(byCat).sort().forEach(cat=>{
+    html += `<optgroup label="${escapeHtml(cat)}">`;
+    byCat[cat].sort((a,b)=>a.nombre.localeCompare(b.nombre)).forEach(i=>{
+      html += `<option value="${i.id}">${escapeHtml(i.nombre)} (${i.unidad})</option>`;
+    });
+    html += '</optgroup>';
+  });
+  sel.innerHTML = html;
+  if(list.find(i=>i.id===current)) sel.value = current;
+  if(!list.length){
+    sel.innerHTML = '<option value="">No hay insumos cargados para esta sede — andá a "Maestro de insumos"</option>';
+  }
+}
+
+function refreshFormState(){
+  const sede = document.getElementById('movSede').value;
+  const insumoId = document.getElementById('movInsumo').value;
+  const fecha = document.getElementById('movFecha').value || todayISO();
+
+  // Si estábamos editando y el usuario cambió sede/fecha/insumo, salimos del modo edición:
+  // ya no está corrigiendo esa carga puntual, está armando una carga nueva.
+  if(ui.editingMovId){
+    const m = state.movimientos.find(x=>x.id===ui.editingMovId);
+    if(!m || m.sede!==sede || m.fecha!==fecha || m.insumoId!==insumoId){
+      ui.editingMovId = null;
+    }
+  }
+  const existing = ui.editingMovId ? state.movimientos.find(x=>x.id===ui.editingMovId) : null;
+
+  document.getElementById('formTitle').textContent = existing ? 'Editando carga existente' : 'Cargar nuevo movimiento';
+  document.getElementById('btnEliminarMov').style.display = existing ? 'inline-flex' : 'none';
+
+  if(existing){
+    document.getElementById('movStockInicial').value = existing.stockInicial;
+    document.getElementById('movCompra').value = existing.compra;
+    document.getElementById('movDespDevol').value = existing.despDevol;
+    document.getElementById('movStockFinal').value = existing.stockFinal;
+    document.getElementById('movEgresoTeorico').value = existing.egresoTeorico;
+    document.getElementById('stockInicialHint').textContent = 'Estás corrigiendo una carga ya guardada.';
+  } else if(insumoId){
+    const prev = obtenerUltimaCarga(sede, insumoId, null);
+    document.getElementById('movStockInicial').value = prev ? prev.stockFinal : '';
+    document.getElementById('movCompra').value = 0;
+    document.getElementById('movDespDevol').value = 0;
+    document.getElementById('movStockFinal').value = '';
+    document.getElementById('movEgresoTeorico').value = '';
+    document.getElementById('stockInicialHint').textContent = prev
+      ? `Autocompletado con el stock final de la carga anterior de este insumo (${prev.fecha}). Esta es una carga nueva — podés cargar el mismo insumo las veces que necesites.`
+      : 'No hay carga previa para este insumo — ingresá el stock inicial manualmente.';
+  } else {
+    document.getElementById('movStockInicial').value = '';
+    document.getElementById('movCompra').value = 0;
+    document.getElementById('movDespDevol').value = 0;
+    document.getElementById('movStockFinal').value = '';
+    document.getElementById('movEgresoTeorico').value = '';
+    document.getElementById('stockInicialHint').textContent = 'Se autocompleta con el último cierre cargado.';
+  }
+  updateLiveCalc();
+}
+
+function currentFormMov(){
+  return {
+    sede: document.getElementById('movSede').value,
+    insumoId: document.getElementById('movInsumo').value,
+    fecha: document.getElementById('movFecha').value || todayISO(),
+    stockInicial: document.getElementById('movStockInicial').value,
+    compra: document.getElementById('movCompra').value,
+    despDevol: document.getElementById('movDespDevol').value,
+    stockFinal: document.getElementById('movStockFinal').value,
+    egresoTeorico: document.getElementById('movEgresoTeorico').value
+  };
+}
+function updateLiveCalc(){
+  const m = currentFormMov();
+  const er = egresoReal(m);
+  const dif = num(m.egresoTeorico) - er;
+  const ins = getInsumo(m.insumoId);
+  const val = dif * (ins?num(ins.costo):0);
+  document.getElementById('calcEgresoReal').textContent = fmtNum(er) + (ins?(' '+ins.unidad):'');
+  document.getElementById('calcDiferencia').textContent = fmtNum(dif) + (ins?(' '+ins.unidad):'');
+  const valEl = document.getElementById('calcDiferenciaValor');
+  valEl.textContent = fmtMoney(val);
+  valEl.style.color = dif<0?'var(--bad)':(dif>0?'var(--warn)':'var(--good)');
+}
+
+function renderDailyList(){
+  const f = ui.listaFiltro;
+  let list = state.movimientos.filter(m=>{
+    if(f.sede!=='todas' && m.sede!==f.sede) return false;
+    if(f.insumo!=='todos' && m.insumoId!==f.insumo) return false;
+    if(f.desde && m.fecha < f.desde) return false;
+    if(f.hasta && m.fecha > f.hasta) return false;
+    return true;
+  }).sort((a,b)=>compareMov(b,a));
+
+  document.getElementById('dailyListTitle').textContent = `Movimientos cargados (${list.length})`;
+  const el = document.getElementById('dailyList');
+  if(!list.length){ el.innerHTML = emptyState('No hay movimientos para estos filtros.', 'Probá ampliar el rango de fechas o elegir "Todos los locales" / "Todos los insumos".'); return; }
+  el.innerHTML = `<div class="table-wrap"><table>
+    <thead><tr><th>Fecha</th><th>Local</th><th>Insumo</th><th class="right">Stock inicial</th><th class="right">Compra</th><th class="right">Desp./Devol.</th><th class="right">Stock final</th><th class="right">Egreso teórico</th><th class="right">Egreso real</th><th class="right">$ Diferencia</th><th>Estado</th><th></th></tr></thead>
+    <tbody>${list.map(m=>{
+      const ins=getInsumo(m.insumoId);
+      return `<tr data-id="${m.id}">
+        <td>${m.fecha}</td>
+        <td>${sedeChip(m.sede)}</td>
+        <td>${ins?escapeHtml(ins.nombre):'<em>(eliminado)</em>'}</td>
+        <td class="right num">${fmtNum(m.stockInicial)}</td>
+        <td class="right num">${fmtNum(m.compra)}</td>
+        <td class="right num">${fmtNum(m.despDevol)}</td>
+        <td class="right num">${fmtNum(m.stockFinal)}</td>
+        <td class="right num">${fmtNum(m.egresoTeorico)}</td>
+        <td class="right num">${fmtNum(egresoReal(m))}</td>
+        <td class="right num">${fmtMoney(diferenciaValor(m))}</td>
+        <td>${pillEstado(estadoMov(m))}</td>
+        <td class="right">
+          <button class="icon-btn edit-mov" data-id="${m.id}" title="Editar">${ICONS.edit}</button>
+          <button class="icon-btn danger del-mov" data-id="${m.id}" title="Eliminar">${ICONS.trash}</button>
+        </td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table></div>`;
+  el.querySelectorAll('.edit-mov').forEach(b=>b.addEventListener('click',()=>loadMovIntoForm(b.dataset.id)));
+  el.querySelectorAll('.del-mov').forEach(b=>b.addEventListener('click',()=>deleteMov(b.dataset.id)));
+}
+
+function loadMovIntoForm(id){
+  const m = state.movimientos.find(x=>x.id===id);
+  if(!m) return;
+  ui.editingMovId = id;
+  document.getElementById('movSede').value = m.sede;
+  document.getElementById('movFecha').value = m.fecha;
+  refreshInsumoSelect();
+  document.getElementById('movInsumo').value = m.insumoId;
+  refreshFormState();
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+function deleteMov(id){
+  if(!confirm('¿Eliminar este movimiento? Esta acción no se puede deshacer.')) return;
+  state.movimientos = state.movimientos.filter(m=>m.id!==id);
+  if(ui.editingMovId===id) ui.editingMovId = null;
+  persist();
+  cloudPost('deleteMovimiento', {id});
+  refreshFormState();
+  renderDailyList();
+  if(ui.tab==='dashboard') renderDashboard();
+}
+
+function saveMovimiento(){
+  const sede = document.getElementById('movSede').value;
+  const insumoId = document.getElementById('movInsumo').value;
+  const fecha = document.getElementById('movFecha').value;
+  if(!sede || !insumoId || !fecha){ alert('Completá sede, insumo y fecha antes de guardar.'); return; }
+  const data = {
+    sede, insumoId, fecha,
+    stockInicial: num(document.getElementById('movStockInicial').value),
+    compra: num(document.getElementById('movCompra').value),
+    despDevol: num(document.getElementById('movDespDevol').value),
+    stockFinal: num(document.getElementById('movStockFinal').value),
+    egresoTeorico: num(document.getElementById('movEgresoTeorico').value)
+  };
+  let saved;
+  if(ui.editingMovId){
+    const existing = state.movimientos.find(m=>m.id===ui.editingMovId);
+    if(existing){ Object.assign(existing, data); saved = existing; }
+  } else {
+    state.seqCounter = (state.seqCounter||0) + 1;
+    saved = Object.assign({id:uid(), seq: state.seqCounter}, data);
+    state.movimientos.push(saved);
+  }
+  ui.editingMovId = null;
+  persist();
+  if(saved) cloudPost('saveMovimiento', {movimiento: saved});
+  refreshFormState();
+  renderDailyList();
+  if(ui.tab==='dashboard') renderDashboard();
+}
+
+/* =========================================================
+   RENDER: MAESTRO DE INSUMOS
+   ========================================================= */
+function renderMaestro(){
+  const insSedeEl = document.getElementById('insSede');
+  const prevInsSede = insSedeEl.value;
+  if(!insSedeEl.options.length) fillSedeSelect(insSedeEl, false);
+  if(prevInsSede) insSedeEl.value = prevInsSede;
+  document.getElementById('catList').innerHTML = categoriasUnicas().map(c=>`<option value="${escapeHtml(c)}">`).join('');
+
+  const catFiltro = document.getElementById('maestroCategoriaFiltro');
+  const sel = catFiltro.value || 'todas';
+  catFiltro.innerHTML = '<option value="todas">Todas</option>' + categoriasUnicas().map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+  catFiltro.value = sel;
+
+  renderMaestroTable();
+}
+
+function renderMaestroTable(){
+  const buscar = (document.getElementById('buscarInsumo').value||'').toLowerCase();
+  const catFiltro = document.getElementById('maestroCategoriaFiltro').value;
+  let list = state.insumos.filter(i=>{
+    if(catFiltro!=='todas' && i.categoria!==catFiltro) return false;
+    if(buscar && !i.nombre.toLowerCase().includes(buscar)) return false;
+    return true;
+  }).sort((a,b)=>a.nombre.localeCompare(b.nombre));
+
+  document.getElementById('countInsumos').textContent = state.insumos.length;
+  const el = document.getElementById('maestroTable');
+  if(!list.length){ el.innerHTML = emptyState('Todavía no cargaste insumos.', 'Usá el formulario de arriba para agregar el primer insumo del maestro.'); return; }
+  el.innerHTML = `<div class="table-wrap"><table>
+    <thead><tr><th>Nombre</th><th>Categoría</th><th>Unidad</th><th class="right">Costo unitario</th><th>Sede</th><th></th></tr></thead>
+    <tbody>${list.map(i=>`<tr data-id="${i.id}">
+      <td>${escapeHtml(i.nombre)}</td>
+      <td>${escapeHtml(i.categoria||'—')}</td>
+      <td>${escapeHtml(i.unidad)}</td>
+      <td class="right num">${fmtMoney(i.costo)}</td>
+      <td>${sedeChip(i.sede)}</td>
+      <td class="right">
+        <button class="icon-btn edit-ins" data-id="${i.id}" title="Editar">${ICONS.edit}</button>
+        <button class="icon-btn danger del-ins" data-id="${i.id}" title="Eliminar">${ICONS.trash}</button>
+      </td>
+    </tr>`).join('')}</tbody>
+  </table></div>`;
+  el.querySelectorAll('.edit-ins').forEach(b=>b.addEventListener('click',()=>loadInsumoIntoForm(b.dataset.id)));
+  el.querySelectorAll('.del-ins').forEach(b=>b.addEventListener('click',()=>deleteInsumo(b.dataset.id)));
+}
+
+function loadInsumoIntoForm(id){
+  const i = state.insumos.find(x=>x.id===id);
+  if(!i) return;
+  ui.editingInsumoId = id;
+  document.getElementById('insNombre').value = i.nombre;
+  document.getElementById('insCategoria').value = i.categoria||'';
+  document.getElementById('insUnidad').value = i.unidad;
+  document.getElementById('insCosto').value = i.costo;
+  document.getElementById('insSede').value = i.sede;
+  document.getElementById('insumoFormTitle').textContent = 'Editando insumo';
+  document.getElementById('btnCancelarInsumo').style.display='inline-flex';
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+function resetInsumoForm(){
+  ui.editingInsumoId = null;
+  document.getElementById('insNombre').value='';
+  document.getElementById('insCategoria').value='';
+  document.getElementById('insUnidad').value='kg';
+  document.getElementById('insCosto').value='';
+  document.getElementById('insumoFormTitle').textContent = 'Agregar insumo';
+  document.getElementById('btnCancelarInsumo').style.display='none';
+}
+function deleteInsumo(id){
+  const enUso = state.movimientos.some(m=>m.insumoId===id);
+  const msg = enUso ? '¡Atención! Este insumo tiene movimientos cargados. Si lo eliminás, esos movimientos quedarán marcados como "(eliminado)" en los reportes. ¿Continuar?' : '¿Eliminar este insumo del maestro?';
+  if(!confirm(msg)) return;
+  state.insumos = state.insumos.filter(i=>i.id!==id);
+  persist();
+  cloudPost('deleteInsumo', {id});
+  renderMaestro();
+}
+function saveInsumo(){
+  const nombre = document.getElementById('insNombre').value.trim();
+  const categoria = document.getElementById('insCategoria').value.trim();
+  const unidad = document.getElementById('insUnidad').value;
+  const costo = num(document.getElementById('insCosto').value);
+  const sede = document.getElementById('insSede').value;
+  if(!nombre){ alert('Ingresá el nombre del insumo.'); return; }
+  let saved;
+  if(ui.editingInsumoId){
+    const i = state.insumos.find(x=>x.id===ui.editingInsumoId);
+    if(i){ Object.assign(i, {nombre, categoria, unidad, costo, sede}); saved = i; }
+  } else {
+    saved = {id:uid(), nombre, categoria, unidad, costo, sede};
+    state.insumos.push(saved);
+  }
+  persist();
+  if(saved) cloudPost('saveInsumo', {insumo: saved});
+  resetInsumoForm();
+  renderMaestro();
+  refreshInsumoSelect();
+}
+
+/* =========================================================
+   RENDER: DATOS / EXPORTACIÓN
+   ========================================================= */
+function renderDatos(){
+  const exportMesEl = document.getElementById('exportMes');
+  if(!exportMesEl.value) exportMesEl.value = monthISO();
+  fillSedeSelect(document.getElementById('exportSede'), true);
+  document.getElementById('exportSede').options[0].textContent = 'Todos los locales (1 Excel por local)';
+  document.getElementById('exportSede').value = ui.sedeFiltro;
+  const cloudInput = document.getElementById('cloudUrlInput');
+  if(document.activeElement !== cloudInput) cloudInput.value = getCloudUrl();
+  renderCloudStatus();
+  renderAuditTable();
+}
+function renderAuditTable(){
+  const buscar = (document.getElementById('buscarAuditoria').value||'').toLowerCase();
+  let list = state.movimientos.slice().sort((a,b)=>compareMov(b,a));
+  if(buscar){
+    list = list.filter(m=>{ const ins=getInsumo(m.insumoId); return ins && ins.nombre.toLowerCase().includes(buscar); });
+  }
+  const el = document.getElementById('auditTable');
+  if(!list.length){ el.innerHTML = emptyState('Todavía no hay movimientos para auditar.'); return; }
+  el.innerHTML = `<div class="scroll-panel"><table>
+    <thead><tr><th>Fecha</th><th>Sede</th><th>Insumo</th><th class="right">Stock inicial</th><th class="right">Compra</th><th class="right">Desp./Devol.</th><th class="right">Stock final</th><th class="right">Egreso teórico</th><th class="right">Egreso real</th><th class="right">Diferencia</th><th class="right">$ Diferencia</th><th>Estado</th></tr></thead>
+    <tbody>${list.map(m=>{
+      const ins=getInsumo(m.insumoId);
+      return `<tr>
+        <td>${m.fecha}</td>
+        <td>${sedeChip(m.sede)}</td>
+        <td>${ins?escapeHtml(ins.nombre):'<em>(eliminado)</em>'}</td>
+        <td class="right num">${fmtNum(m.stockInicial)}</td>
+        <td class="right num">${fmtNum(m.compra)}</td>
+        <td class="right num">${fmtNum(m.despDevol)}</td>
+        <td class="right num">${fmtNum(m.stockFinal)}</td>
+        <td class="right num">${fmtNum(m.egresoTeorico)}</td>
+        <td class="right num">${fmtNum(egresoReal(m))}</td>
+        <td class="right num">${fmtNum(diferencia(m))}</td>
+        <td class="right num">${fmtMoney(diferenciaValor(m))}</td>
+        <td>${pillEstado(estadoMov(m))}</td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table></div>`;
+}
+
+/* =========================================================
+   EXCEL EXPORT
+   ========================================================= */
+function buildResumenMes(mes, sedeFiltro){
+  const movs = state.movimientos.filter(m=>monthISO(m.fecha)===mes && (sedeFiltro==='todas'||m.sede===sedeFiltro));
+  const grupos = {};
+  movs.forEach(m=>{
+    const key = m.sede+'|'+m.insumoId;
+    (grupos[key] = grupos[key]||[]).push(m);
+  });
+  const rows = [];
+  Object.values(grupos).forEach(list=>{
+    list.sort(compareMov);
+    const ins = getInsumo(list[0].insumoId);
+    const stockInicialMes = list[0].stockInicial;
+    const stockFinalMes = list[list.length-1].stockFinal;
+    const sumCompra = list.reduce((a,m)=>a+num(m.compra),0);
+    const sumDesp = list.reduce((a,m)=>a+num(m.despDevol),0);
+    const sumEgresoTeorico = list.reduce((a,m)=>a+num(m.egresoTeorico),0);
+    const egresoRealMes = num(stockInicialMes)+sumCompra-sumDesp-num(stockFinalMes);
+    const dif = sumEgresoTeorico - egresoRealMes;
+    const difVal = dif * (ins?num(ins.costo):0);
+    const av = Math.abs(difVal);
+    const estado = av>=state.config.umbralCritico ? 'CRÍTICO' : av>=state.config.umbralAtencion ? 'ATENCIÓN' : 'OK';
+    rows.push({
+      'Sede': list[0].sede,
+      'Insumo': ins?ins.nombre:'(eliminado)',
+      'Categoría': ins?ins.categoria:'',
+      'Unidad': ins?ins.unidad:'',
+      'Costo Unitario': ins?ins.costo:0,
+      'Stock Inicial Mes': stockInicialMes,
+      'Compras Mes': sumCompra,
+      'Desp./Devol. Mes': sumDesp,
+      'Stock Final Mes': stockFinalMes,
+      'Egreso Teórico Mes': sumEgresoTeorico,
+      'Egreso Real Mes': egresoRealMes,
+      'Diferencia (unid.)': dif,
+      '$ Diferencia': difVal,
+      'Estado': estado,
+      'Cantidad de días cargados': list.length
+    });
+  });
+  rows.sort((a,b)=>Math.abs(b['$ Diferencia'])-Math.abs(a['$ Diferencia']));
+  return rows;
+}
+
+function buildAnalisisTendencia(mes, sedeFiltro){
+  const movs = state.movimientos.filter(m=>monthISO(m.fecha)===mes && (sedeFiltro==='todas'||m.sede===sedeFiltro));
+  const grupos = {};
+  movs.forEach(m=>{
+    const key = m.sede+'|'+m.insumoId;
+    (grupos[key] = grupos[key]||[]).push(m);
+  });
+  const rows = [];
+  Object.values(grupos).forEach(list=>{
+    const ins = getInsumo(list[0].insumoId);
+    const porSemana = {1:[],2:[],3:[],4:[]};
+    list.forEach(m=>porSemana[weekOfMonth(m.fecha)].push(m));
+    const valoresSemana = {};
+    [1,2,3,4].forEach(w=>{
+      const l = porSemana[w];
+      if(!l.length){ valoresSemana[w]=null; return; }
+      l.sort(compareMov);
+      const si=l[0].stockInicial, sf=l[l.length-1].stockFinal;
+      const compra=l.reduce((a,m)=>a+num(m.compra),0);
+      const desp=l.reduce((a,m)=>a+num(m.despDevol),0);
+      const et=l.reduce((a,m)=>a+num(m.egresoTeorico),0);
+      const er=num(si)+compra-desp-num(sf);
+      const dif=et-er;
+      valoresSemana[w] = dif * (ins?num(ins.costo):0);
+    });
+    function variacion(a,b){ if(a===null||b===null||a===0) return null; return (b/a)-1; }
+    rows.push({
+      'Sede': list[0].sede,
+      'Insumo': ins?ins.nombre:'(eliminado)',
+      'Semana 1 ($)': valoresSemana[1],
+      'Semana 2 ($)': valoresSemana[2],
+      'Var. Sem 1→2': variacion(valoresSemana[1],valoresSemana[2]),
+      'Semana 3 ($)': valoresSemana[3],
+      'Var. Sem 2→3': variacion(valoresSemana[2],valoresSemana[3]),
+      'Semana 4 ($)': valoresSemana[4],
+      'Var. Sem 3→4': variacion(valoresSemana[3],valoresSemana[4])
+    });
+  });
+  return rows;
+}
+
+function exportTodosLosLocales(mes, allHistory){
+  const conDatos = SEDES.filter(s => state.movimientos.some(m=> m.sede===s.id && (allHistory || monthISO(m.fecha)===mes)));
+  if(!conDatos.length){ alert('No hay movimientos cargados para ningún local en ese período.'); return; }
+  conDatos.forEach((s, idx)=>{
+    setTimeout(()=>{ exportExcel(mes, s.id, allHistory); }, idx*400);
+  });
+}
+
+function exportExcel(mes, sedeFiltro, allHistory){
+  if(typeof XLSX==='undefined'){ alert('No se pudo cargar la librería de Excel (sin conexión). Probá nuevamente con internet disponible.'); return; }
+  const wb = XLSX.utils.book_new();
+
+  const wsInsumos = XLSX.utils.json_to_sheet(state.insumos
+    .filter(i=> sedeFiltro==='todas' || i.sede===sedeFiltro)
+    .map(i=>({Insumo:i.nombre, Categoría:i.categoria, Unidad:i.unidad, 'Costo Unitario':i.costo, Sede:i.sede})));
+  XLSX.utils.book_append_sheet(wb, wsInsumos, 'MAESTRO_INSUMOS');
+
+  const movFiltrados = state.movimientos.filter(m=> (allHistory || monthISO(m.fecha)===mes) && (sedeFiltro==='todas'||m.sede===sedeFiltro));
+  const seqPorInsumo = {};
+  const movRows = movFiltrados.slice().sort(compareMov).map(m=>{
+    const ins = getInsumo(m.insumoId);
+    const key = m.sede+'|'+m.insumoId;
+    seqPorInsumo[key] = (seqPorInsumo[key]||0) + 1;
+    return {
+      Fecha:m.fecha, Sede:m.sede, Insumo: ins?ins.nombre:'(eliminado)', Categoría: ins?ins.categoria:'', Unidad: ins?ins.unidad:'',
+      'N° de carga (insumo)': seqPorInsumo[key],
+      'Costo Unitario': ins?ins.costo:0,
+      'Stock Inicial': m.stockInicial, Compra: m.compra, 'Desp./Devol.': m.despDevol, 'Stock Final Real': m.stockFinal,
+      'Egreso Teórico': m.egresoTeorico, 'Egreso Real': egresoReal(m), 'Diferencia (unid.)': diferencia(m), '$ Diferencia': diferenciaValor(m),
+      'Estado': estadoLabel(estadoMov(m))
+    };
+  });
+  const wsMov = XLSX.utils.json_to_sheet(movRows);
+  XLSX.utils.book_append_sheet(wb, wsMov, 'DETALLE_DIARIO');
+
+  if(!allHistory){
+    const wsResumen = XLSX.utils.json_to_sheet(buildResumenMes(mes, sedeFiltro));
+    XLSX.utils.book_append_sheet(wb, wsResumen, 'RESUMEN_MES');
+    const wsAnalisis = XLSX.utils.json_to_sheet(buildAnalisisTendencia(mes, sedeFiltro));
+    XLSX.utils.book_append_sheet(wb, wsAnalisis, 'ANALISIS_TENDENCIA');
+  }
+
+  const fname = `Control_Insumos_${sedeFiltro}_${allHistory?'HISTORICO':mes}.xlsx`;
+  XLSX.writeFile(wb, fname);
+}
+
+/* =========================================================
+   EXCEL IMPORT
+   ========================================================= */
+function handleImportFile(file){
+  if(typeof XLSX==='undefined'){ alert('No se pudo cargar la librería de Excel (sin conexión).'); return; }
+  const status = document.getElementById('importStatus');
+  const reader = new FileReader();
+  reader.onload = function(e){
+    try{
+      const wb = XLSX.read(new Uint8Array(e.target.result), {type:'array', cellDates:false});
+      let addedIns=0, updIns=0, addedMov=0;
+
+      if(wb.SheetNames.includes('MAESTRO_INSUMOS')){
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets['MAESTRO_INSUMOS']);
+        rows.forEach(r=>{
+          const nombre = (r['Insumo']||'').toString().trim();
+          if(!nombre) return;
+          const sede = (r['Sede']||'').toString().trim().toLowerCase();
+          let match = state.insumos.find(i=>i.nombre.toLowerCase()===nombre.toLowerCase() && i.sede===sede);
+          const data = {
+            nombre, sede,
+            categoria: (r['Categoría']||r['Categoria']||'').toString().trim(),
+            unidad: (r['Unidad']||'kg').toString().trim(),
+            costo: num(r['Costo Unitario'])
+          };
+          if(match){ Object.assign(match, data); updIns++; }
+          else { state.insumos.push(Object.assign({id:uid()}, data)); addedIns++; }
+        });
+      }
+
+      if(wb.SheetNames.includes('DETALLE_DIARIO')){
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets['DETALLE_DIARIO']);
+        const validRows = [];
+        rows.forEach(r=>{
+          const fecha = normalizeDate(r['Fecha']);
+          const sede = (r['Sede']||'').toString().trim().toLowerCase();
+          const nombre = (r['Insumo']||'').toString().trim();
+          if(!fecha || !sede || !nombre) return;
+          const ins = state.insumos.find(i=>i.nombre.toLowerCase()===nombre.toLowerCase() && i.sede===sede);
+          if(!ins) return;
+          validRows.push({
+            sede, insumoId: ins.id, fecha,
+            stockInicial: num(r['Stock Inicial']),
+            compra: num(r['Compra']),
+            despDevol: num(r['Desp./Devol.']),
+            stockFinal: num(r['Stock Final Real']),
+            egresoTeorico: num(r['Egreso Teórico'])
+          });
+        });
+        // se preserva el orden cronológico del archivo para que la cadena de stock quede coherente
+        validRows.sort((a,b)=> a.fecha < b.fecha ? -1 : (a.fecha > b.fecha ? 1 : 0));
+        validRows.forEach(data=>{
+          state.seqCounter = (state.seqCounter||0) + 1;
+          state.movimientos.push(Object.assign({id:uid(), seq: state.seqCounter}, data));
+          addedMov++;
+        });
+      }
+
+      persist();
+      status.textContent = `Importado: ${addedIns} insumos nuevos, ${updIns} actualizados · ${addedMov} movimientos cargados (se agregan todos, no se pisan entre sí).`;
+      status.style.color = 'var(--good)';
+      fullRender();
+    }catch(err){
+      status.textContent = 'No se pudo leer el archivo. Verificá que sea un Excel exportado desde este dashboard.';
+      status.style.color = 'var(--bad)';
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+function normalizeDate(v){
+  if(!v) return null;
+  if(typeof v === 'string'){
+    const m = v.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if(m) return m[0].slice(0,10);
+    const m2 = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if(m2) return `${m2[3]}-${m2[2].padStart(2,'0')}-${m2[1].padStart(2,'0')}`;
+  }
+  if(typeof v === 'number'){
+    const d = XLSX.SSF.parse_date_code(v);
+    if(d) return `${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`;
+  }
+  return null;
+}
+
+/* =========================================================
+   FULL RENDER + EVENTS
+   ========================================================= */
+function fullRender(){
+  renderSedeSwitch();
+  renderTabsNav();
+  if(ui.tab==='dashboard') renderDashboard();
+  if(ui.tab==='carga') renderCarga();
+  if(ui.tab==='maestro') renderMaestro();
+  if(ui.tab==='datos') renderDatos();
+}
+
+function bindEvents(){
+  document.getElementById('filtroDesde').addEventListener('change', e=>{ ui.rangoDesde=e.target.value; renderDashboard(); });
+  document.getElementById('filtroHasta').addEventListener('change', e=>{ ui.rangoHasta=e.target.value; renderDashboard(); });
+  document.getElementById('filtroCategoria').addEventListener('change', e=>{ ui.categoria=e.target.value; renderDashboard(); });
+  document.getElementById('filtroCriticos').addEventListener('change', e=>{ ui.soloCriticos=e.target.checked; renderDashboard(); });
+  document.getElementById('umbralAtencion').addEventListener('change', e=>{ state.config.umbralAtencion=num(e.target.value); persist(); renderDashboard(); });
+  document.getElementById('umbralCritico').addEventListener('change', e=>{ state.config.umbralCritico=num(e.target.value); persist(); renderDashboard(); });
+
+  ['movSede'].forEach(id=>document.getElementById(id).addEventListener('change', ()=>{ refreshInsumoSelect(); refreshFormState(); refreshListaFiltros(); renderDailyList(); }));
+  document.getElementById('movFecha').addEventListener('change', ()=>{ refreshFormState(); refreshListaFiltros(); renderDailyList(); });
+  document.getElementById('movInsumo').addEventListener('change', refreshFormState);
+  ['movStockInicial','movCompra','movDespDevol','movStockFinal','movEgresoTeorico'].forEach(id=>{
+    document.getElementById(id).addEventListener('input', updateLiveCalc);
+  });
+  document.getElementById('btnGuardarMov').addEventListener('click', saveMovimiento);
+  document.getElementById('btnNuevoMov').addEventListener('click', ()=>{
+    ui.editingMovId = null;
+    document.getElementById('movInsumo').value='';
+    refreshFormState();
+  });
+  document.getElementById('btnEliminarMov').addEventListener('click', ()=>{ if(ui.editingMovId) deleteMov(ui.editingMovId); });
+
+  document.getElementById('listaSedeFiltro').addEventListener('change', e=>{
+    ui.listaFiltro.manual = true;
+    ui.listaFiltro.sede = e.target.value;
+    ui.listaFiltro.insumo = 'todos';
+    refreshListaFiltros();
+    renderDailyList();
+  });
+  document.getElementById('listaInsumoFiltro').addEventListener('change', e=>{ ui.listaFiltro.insumo = e.target.value; renderDailyList(); });
+  document.getElementById('listaFechaDesde').addEventListener('change', e=>{ ui.listaFiltro.manual = true; ui.listaFiltro.desde = e.target.value; renderDailyList(); });
+  document.getElementById('listaFechaHasta').addEventListener('change', e=>{ ui.listaFiltro.manual = true; ui.listaFiltro.hasta = e.target.value; renderDailyList(); });
+  document.getElementById('btnListaHoy').addEventListener('click', ()=>{
+    ui.listaFiltro.manual = true;
+    ui.listaFiltro.desde = todayISO();
+    ui.listaFiltro.hasta = todayISO();
+    refreshListaFiltros();
+    renderDailyList();
+  });
+  document.getElementById('btnListaTodo').addEventListener('click', ()=>{
+    ui.listaFiltro.manual = true;
+    ui.listaFiltro.desde = '';
+    ui.listaFiltro.hasta = '';
+    refreshListaFiltros();
+    renderDailyList();
+  });
+
+  document.getElementById('btnGuardarInsumo').addEventListener('click', saveInsumo);
+  document.getElementById('btnCancelarInsumo').addEventListener('click', resetInsumoForm);
+  document.getElementById('buscarInsumo').addEventListener('input', renderMaestroTable);
+  document.getElementById('maestroCategoriaFiltro').addEventListener('change', renderMaestroTable);
+
+  document.getElementById('buscarAuditoria').addEventListener('input', renderAuditTable);
+
+  document.getElementById('btnGuardarCloudUrl').addEventListener('click', async ()=>{
+    setCloudUrlStored(document.getElementById('cloudUrlInput').value);
+    cloudLastError = ''; cloudLastSync = null;
+    renderCloudStatus();
+    if(state.insumos.length || state.movimientos.length){
+      if(confirm('Tenés datos cargados en este dispositivo. ¿Subirlos a la nube antes de sincronizar? (recomendado la primera vez, así no se pierden)')){
+        await cloudBulkPush();
+      }
+    }
+    cloudSyncNow(true);
+  });
+  document.getElementById('btnSincronizarAhora').addEventListener('click', ()=> cloudSyncNow(true));
+  document.getElementById('btnSubirDatosLocales').addEventListener('click', cloudBulkPush);
+  document.getElementById('btnExportarMes').addEventListener('click', ()=>{
+    const sede = document.getElementById('exportSede').value;
+    const mes = document.getElementById('exportMes').value;
+    if(sede==='todas') exportTodosLosLocales(mes, false);
+    else exportExcel(mes, sede, false);
+  });
+  document.getElementById('btnExportarTodo').addEventListener('click', ()=>{
+    const sede = document.getElementById('exportSede').value;
+    if(sede==='todas') exportTodosLosLocales(null, true);
+    else exportExcel(null, sede, true);
+  });
+  document.getElementById('btnExportTop').addEventListener('click', ()=>{
+    const mesRef = monthISO(ui.rangoHasta || todayISO());
+    if(ui.sedeFiltro==='todas') exportTodosLosLocales(mesRef, false);
+    else exportExcel(mesRef, ui.sedeFiltro, false);
+  });
+
+  const fileInput = document.getElementById('fileImport');
+  document.getElementById('btnImport').addEventListener('click', ()=>fileInput.click());
+  document.getElementById('btnImportar2').addEventListener('click', ()=>fileInput.click());
+  fileInput.addEventListener('change', e=>{
+    if(e.target.files && e.target.files[0]){ handleImportFile(e.target.files[0]); e.target.value=''; }
+  });
+}
+
+/* =========================================================
+   INIT
+   ========================================================= */
+async function init(){
+  bindEvents();
+  await restore();
+  fullRender();
+  if(getCloudUrl()) cloudSyncNow(false);
+}
+init();
+
+if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost')){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('service-worker.js').catch(()=>{ /* sin SW la app igual funciona, solo no cachea offline */ });
+  });
+}
+
+})();
+</script>
+</body>
+</html>

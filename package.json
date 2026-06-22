@@ -1,0 +1,46 @@
+{
+  "name": "efes-control-insumos",
+  "version": "1.0.0",
+  "description": "Control diario de insumos, stock y desvíos — EFES Management Group",
+  "main": "electron/main.js",
+  "author": "EFES Management Group",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win",
+    "build:mac": "electron-builder --mac",
+    "build:all": "electron-builder -mw"
+  },
+  "devDependencies": {
+    "electron": "^31.3.1",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.efesmanagementgroup.controlinsumos",
+    "productName": "EFES Control de Insumos",
+    "files": [
+      "electron/**/*",
+      "web/**/*"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "icon": "electron/icon-1024.png",
+    "win": {
+      "target": ["nsis"],
+      "icon": "electron/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "EFES Control de Insumos"
+    },
+    "mac": {
+      "target": ["dmg"],
+      "icon": "electron/icon-1024.png",
+      "category": "public.app-category.business"
+    }
+  }
+}
